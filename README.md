@@ -9,20 +9,64 @@ The project demonstrates batch file ingestion, data cleansing, standardization, 
 ## Architecture
 
 ```mermaid
-flowchart TD
-    A[6 E-commerce CSV Files]
-    B[Databricks Volume]
-    C[Auto Loader]
-    D[BRONZE<br/>Raw Data]
-    E[PySpark Transformations]
-    F[SILVER<br/>Cleaned Data]
-    G[PySpark Data Modelling]
-    H[GOLD<br/>Dimensions and Facts]
-    I[Data Marts]
+## Architecture
 
-    A --> B --> C --> D
-    D --> E --> F
-    F --> G --> H --> I
+```mermaid
+flowchart LR
+
+    subgraph SOURCE["SOURCE DATA"]
+        direction TB
+        A["6 E-commerce CSV Files"]
+        B["Databricks Volume"]
+        A --> B
+    end
+
+    subgraph BRONZE["BRONZE LAYER"]
+        direction TB
+        C["Auto Loader"]
+        D["6 Raw Delta Tables"]
+        C --> D
+    end
+
+    subgraph SILVER["SILVER LAYER"]
+        direction TB
+        E["PySpark Transformations<br/>Cleaning and Standardization"]
+        F["6 Cleaned Delta Tables"]
+        E --> F
+    end
+
+    subgraph GOLD["GOLD LAYER"]
+        direction TB
+        G["PySpark Data Modelling"]
+        H["3 Dimension Tables"]
+        I["3 Fact Tables"]
+        J["Sales Mart"]
+        K["Customer Mart"]
+
+        G --> H
+        G --> I
+        H --> J
+        I --> J
+        H --> K
+        I --> K
+    end
+
+    B --> C
+    D --> E
+    F --> G
+
+    subgraph DELIVERY["DEVELOPMENT & DEPLOYMENT"]
+        direction LR
+        L["GitHub"]
+        M["CI/CD"]
+        N["dbt Core<br/>20 Models and 20 Sources"]
+        O["Deployment Catalog"]
+
+        L --> M --> N --> O
+    end
+```
+
+**Supporting technologies:** Databricks Unity Catalog, Delta Lake, dbt Core, GitHub and CI/CD.
 ```
 
 **Supporting tools:** dbt Core for source definitions and SQL models; GitHub for version control and CI/CD deployment.
