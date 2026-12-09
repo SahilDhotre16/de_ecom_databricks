@@ -5,7 +5,70 @@ An end-to-end data engineering project that transforms raw e-commerce CSV files 
 The project demonstrates data ingestion into Unity Catalog, PySpark transformations, dimensional modeling, multi-environment deployment with dbt, and business-focused analytics models.
  
 ## Architecture
-(image-1.png)
+ 
+```mermaid
+flowchart TB
+    subgraph SRC["SOURCE"]
+        CSV["<b>E-commerce CSV files</b><br/>users · orders · order_items<br/>products · inventory_items · distribution_centers"]
+    end
+ 
+    subgraph ING["INGESTION · Unity Catalog"]
+        VOL["<b>Managed Volume</b><br/>ecom_databricks.bronze.sources"]
+    end
+ 
+    subgraph LAKE["DATABRICKS LAKEHOUSE · catalog ecom_databricks (dev) · PySpark notebooks"]
+        direction LR
+        BR["<b>BRONZE</b><br/>Raw tables<br/>6 source entities"]
+        SI["<b>SILVER</b><br/>Cleaned and<br/>standardized tables"]
+        GO["<b>GOLD</b><br/>Star schema<br/>dim_* · fact_* · marts"]
+        BR ==> SI ==> GO
+    end
+ 
+    subgraph DEPLOY["DEPLOYMENT · dbt Core"]
+        DBT["<b>dbt build --target prod</b><br/>sources · layered models<br/>custom generate_schema_name macro"]
+    end
+ 
+    subgraph PROD["PRODUCTION · catalog ecom_deployement"]
+        direction LR
+        PB["<b>bronze</b><br/>schema"]
+        PS["<b>silver</b><br/>schema"]
+        PG["<b>gold</b><br/>schema"]
+    end
+ 
+    subgraph SERVE["CONSUMPTION"]
+        MART["<b>sales_mart · customer_mart</b><br/>Analytics-ready tables<br/>for BI and reporting"]
+    end
+ 
+    GH["<b>GitHub</b><br/>Version control<br/>No secrets in repo"]
+ 
+    CSV -->|"upload"| VOL
+    VOL -->|"load"| BR
+    GO -->|"read as dbt sources"| DBT
+    DBT -->|"build"| PB
+    DBT -->|"build"| PS
+    DBT -->|"build"| PG
+    PG ==> MART
+    GH -.->|"dbt project and notebooks"| DBT
+ 
+    classDef source fill:#e8f0fe,stroke:#3b5bdb,stroke-width:2px,color:#111;
+    classDef bronze fill:#f1d3a8,stroke:#8a5a1f,stroke-width:2px,color:#111;
+    classDef silver fill:#e3e6ea,stroke:#6b7280,stroke-width:2px,color:#111;
+    classDef gold fill:#fbe38a,stroke:#b7791f,stroke-width:2px,color:#111;
+    classDef dbt fill:#ffe3dc,stroke:#e8590c,stroke-width:2px,color:#111;
+    classDef serve fill:#d3f9d8,stroke:#2b8a3e,stroke-width:2px,color:#111;
+    classDef git fill:#f1f3f5,stroke:#495057,stroke-width:2px,color:#111;
+ 
+    class CSV,VOL source;
+    class BR,PB bronze;
+    class SI,PS silver;
+    class GO,PG gold;
+    class DBT dbt;
+    class MART serve;
+    class GH git;
+ 
+    style LAKE fill:#f8f9fa,stroke:#868e96,stroke-dasharray: 6 4
+    style PROD fill:#f8f9fa,stroke:#868e96,stroke-dasharray: 6 4
+```
  
 ## Tech Stack
  
@@ -221,5 +284,10 @@ The validated production build reported:
 ## Author
  
 **Sahil Dhotre**
+ 
+Aspiring Data Engineer | ETL Developer | SQL | Python | Databricks | PySpark | dbt
+ 
 LinkedIn - https://www.linkedin.com/in/sahil-dhotre-77b00a34b/
+ 
+GitHub - https://github.com/SahilDhotre16
  
