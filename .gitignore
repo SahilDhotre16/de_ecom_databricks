@@ -8,7 +8,7 @@ wheels/
 
 # Virtual environments
 .venv
-
+**/.venv/
 
 # Credentials and local configuration
 profiles.yml
