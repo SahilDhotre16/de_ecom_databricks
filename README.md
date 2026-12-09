@@ -152,6 +152,7 @@ A custom `generate_schema_name` macro creates clean `bronze`, `silver` and `gold
 .
 ├── ecom_databricks_project/
 │   ├── Data_lineage/
+    ├──Databricks_jobs
 │   ├── analyses/
 │   ├── macros/
 │   │   └── generate_schema_name.sql
