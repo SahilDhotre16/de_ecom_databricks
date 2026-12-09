@@ -8,3 +8,23 @@ wheels/
 
 # Virtual environments
 .venv
+
+
+# Credentials and local configuration
+profiles.yml
+**/profiles.yml
+.user.yml
+.env
+**/.env
+
+# VS Code local settings
+.vscode/
+
+# dbt generated files
+**/target/
+**/dbt_packages/
+**/logs/
+
+# Python virtual environments
+.venv/
+**/.venv/

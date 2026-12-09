@@ -1,0 +1,31 @@
+version: 2
+sources:
+    - name: bronze
+      database: ecom_databricks
+      tables:
+        - name: users_raw
+        - name: products_raw
+        - name: orders_raw
+        - name: order_items_raw
+        - name: distribution_centers_raw
+        - name: inventory_items_raw
+    - name: silver
+      database: ecom_databricks
+      tables:
+        - name: silver_users
+        - name: silver_products
+        - name: silver_orders
+        - name: silver_order_items
+        - name: silver_distribution_centers
+        - name: silver_inventory_items
+    - name: gold
+      database: ecom_databricks
+      tables:
+        - name: dim_users
+        - name: dim_products
+        - name: fact_orders
+        - name: fact_order_items
+        - name: dim_distribution_centers
+        - name: fact_inventory_items
+        - name: sales_mart
+        - name: customer_mart
