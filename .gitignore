@@ -9,10 +9,12 @@ wheels/
 # Virtual environments
 .venv
 **/.venv/
+uv.lock
 
 # Credentials and local configuration
 profiles.yml
 **/profiles.yml
+pyproject.toml
 .user.yml
 .env
 **/.env
@@ -24,6 +26,9 @@ profiles.yml
 **/target/
 **/dbt_packages/
 **/logs/
+README.md
+python-version.txt
+gitignore
 
 # Python virtual environments
 .venv/
