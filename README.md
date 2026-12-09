@@ -1,350 +1,293 @@
-# E-commerce Data Engineering Pipeline — Databricks
-
-An end-to-end e-commerce data engineering project that ingests and processes six CSV datasets using **Databricks, PySpark, Auto Loader, Delta Lake, Unity Catalog, and dbt Core**.
-
-The project implements a Bronze–Silver–Gold medallion architecture, builds dimensional and fact tables, creates business-focused data marts, and demonstrates data lineage, version control, and CI/CD deployment.
-
+# E-commerce Analytics Pipeline — Databricks + PySpark + dbt
+ 
+An end-to-end data engineering project that transforms raw e-commerce CSV files with ~0.93M records into analytics-ready datasets using **Databricks, PySpark, dbt Core, SQL, and a Medallion Architecture**.
+ 
+The project demonstrates data ingestion into Unity Catalog, PySpark transformations, dimensional modeling, multi-environment deployment with dbt, and business-focused analytics models.
+ 
 ## Architecture
-
+ 
 ```mermaid
-flowchart LR
-    subgraph SOURCE["SOURCE DATA"]
-        direction TB
-        A["6 E-commerce CSV Files"]
-        B["Databricks Volume"]
-        A --> B
+flowchart TB
+    subgraph SRC["SOURCE"]
+        CSV["<b>E-commerce CSV files</b><br/>users · orders · order_items<br/>products · inventory_items · distribution_centers"]
     end
-
-    subgraph BRONZE["BRONZE LAYER"]
-        direction TB
-        C["Auto Loader"]
-        D["6 Raw Delta Tables"]
-        C --> D
+ 
+    subgraph ING["INGESTION · Unity Catalog"]
+        VOL["<b>Managed Volume</b><br/>ecom_databricks.bronze.sources"]
     end
-
-    subgraph SILVER["SILVER LAYER"]
-        direction TB
-        E["PySpark Cleaning<br/>and Standardization"]
-        F["6 Cleaned Delta Tables"]
-        E --> F
+ 
+    subgraph LAKE["DATABRICKS LAKEHOUSE · catalog ecom_databricks (dev) · PySpark notebooks"]
+        direction LR
+        BR["<b>BRONZE</b><br/>Raw tables<br/>6 source entities"]
+        SI["<b>SILVER</b><br/>Cleaned and<br/>standardized tables"]
+        GO["<b>GOLD</b><br/>Star schema<br/>dim_* · fact_* · marts"]
+        BR ==> SI ==> GO
     end
-
-    subgraph GOLD["GOLD LAYER"]
-        direction TB
-        G["PySpark Data Modelling"]
-        H["3 Dimension Tables"]
-        I["3 Fact Tables"]
-        J["Sales Mart"]
-        K["Customer Mart"]
-
-        G --> H
-        G --> I
-        H --> J
-        I --> J
-        H --> K
-        I --> K
+ 
+    subgraph DEPLOY["DEPLOYMENT · dbt Core"]
+        DBT["<b>dbt build --target prod</b><br/>sources · layered models<br/>custom generate_schema_name macro"]
     end
-
-    B --> C
-    D --> E
-    F --> G
-
-    subgraph DELIVERY["VERSION CONTROL & DEPLOYMENT"]
-        direction TB
-        L["GitHub"]
-        M["CI/CD"]
-        N["dbt Core<br/>20 Models · 20 Sources"]
-        O["Deployment Catalog"]
-
-        L --> M --> N --> O
+ 
+    subgraph PROD["PRODUCTION · catalog ecom_deployement"]
+        direction LR
+        PB["<b>bronze</b><br/>schema"]
+        PS["<b>silver</b><br/>schema"]
+        PG["<b>gold</b><br/>schema"]
     end
+ 
+    subgraph SERVE["CONSUMPTION"]
+        MART["<b>sales_mart · customer_mart</b><br/>Analytics-ready tables<br/>for BI and reporting"]
+    end
+ 
+    GH["<b>GitHub</b><br/>Version control<br/>No secrets in repo"]
+ 
+    CSV -->|"upload"| VOL
+    VOL -->|"load"| BR
+    GO -->|"read as dbt sources"| DBT
+    DBT -->|"build"| PB
+    DBT -->|"build"| PS
+    DBT -->|"build"| PG
+    PG ==> MART
+    GH -.->|"dbt project and notebooks"| DBT
+ 
+    classDef source fill:#e8f0fe,stroke:#3b5bdb,stroke-width:2px,color:#111;
+    classDef bronze fill:#f1d3a8,stroke:#8a5a1f,stroke-width:2px,color:#111;
+    classDef silver fill:#e3e6ea,stroke:#6b7280,stroke-width:2px,color:#111;
+    classDef gold fill:#fbe38a,stroke:#b7791f,stroke-width:2px,color:#111;
+    classDef dbt fill:#ffe3dc,stroke:#e8590c,stroke-width:2px,color:#111;
+    classDef serve fill:#d3f9d8,stroke:#2b8a3e,stroke-width:2px,color:#111;
+    classDef git fill:#f1f3f5,stroke:#495057,stroke-width:2px,color:#111;
+ 
+    class CSV,VOL source;
+    class BR,PB bronze;
+    class SI,PS silver;
+    class GO,PG gold;
+    class DBT dbt;
+    class MART serve;
+    class GH git;
+ 
+    style LAKE fill:#f8f9fa,stroke:#868e96,stroke-dasharray: 6 4
+    style PROD fill:#f8f9fa,stroke:#868e96,stroke-dasharray: 6 4
 ```
-
+ 
 ## Tech Stack
-
-| Category | Technologies |
-|---|---|
-| Data Platform | Databricks |
-| Data Governance | Unity Catalog |
-| Storage | Delta Lake, Databricks Volumes |
-| Data Ingestion | Databricks Auto Loader |
-| Processing | PySpark, SQL |
-| Transformation Management | dbt Core, dbt-databricks |
-| Architecture | Medallion Architecture |
-| Data Modelling | Star Schema, Facts and Dimensions |
-| Data Quality | Data validation and dbt sources |
-| Deployment | Development and Production Targets |
-| Version Control | Git, GitHub |
-| CI/CD | GitHub-based deployment workflow |
-| Development | Python, uv, VS Code |
-
+ 
+- **Platform:** Databricks (Unity Catalog, Serverless SQL Warehouse)
+- **Transformation:** PySpark, Spark SQL
+- **Deployment and Modeling:** dbt Core, dbt-databricks
+- **Languages:** Python, SQL, Jinja
+- **Data Format:** CSV
+- **Architecture:** Medallion Architecture
+- **Data Modeling:** Star Schema, Fact and Dimension Tables
+- **Environments:** Separate development and production catalogs
+- **Version Control:** Git and GitHub
+ 
 ## Dataset
-
-The project uses six e-commerce CSV datasets containing approximately **926,820 records**.
-
-| Source Dataset | Records |
+ 
+The project uses synthetic e-commerce data based on a theLook-style dataset.
+ 
+| Source table | Rows |
 |---|---:|
-| Users | 100,000 |
-| Products | 29,120 |
-| Orders | 125,226 |
-| Order Items | 181,759 |
-| Inventory Items | 490,705 |
-| Distribution Centers | 10 |
-| **Total** | **926,820** |
-
-The source CSV files are stored in Databricks Volumes and are not included in the GitHub repository.
-
+| Users | 99,999 |
+| Orders | 125,225 |
+| Order Items | 181,758 |
+| Products | 29,119 |
+| Inventory Items | 490,704 |
+| Distribution Centers | 9 |
+ 
+**Total source records:** 926,814
+ 
 ## Medallion Architecture
-
+ 
 ### 1. Bronze Layer
-
-The Bronze layer stores raw source data in Delta tables.
-
-**Implementation:**
-- CSV ingestion using Databricks Auto Loader.
-- Schema inference and schema tracking.
-- Persistent streaming checkpoints.
-- Incremental file discovery and ingestion.
-- Separate schema and checkpoint locations for each source.
-
-**Tables:**
-- `users_raw`
-- `products_raw`
-- `orders_raw`
-- `order_items_raw`
-- `inventory_items_raw`
-- `distribution_centers_raw`
-
+ 
+- Loads the six source CSV files from a Unity Catalog volume into tables.
+- Preserves source-level values without applying business cleaning.
+ 
 ### 2. Silver Layer
-
-The Silver layer applies data cleaning, standardization and validation using PySpark.
-
-**Transformations:**
-- Data type casting.
-- Trimming and standardization of text columns.
-- Email normalization.
-- Gender standardization.
-- Creation of customer full names.
-- Handling missing brand values.
-- Duplicate and null checks.
-- Validation of primary identifiers.
-- Timestamp and numeric data type conversions.
-
-**Tables:**
-- `silver_users`
-- `silver_products`
-- `silver_orders`
-- `silver_order_items`
-- `silver_inventory_items`
-- `silver_distribution_centers`
-
+ 
+- Cleans and standardizes the source data using PySpark.
+- Produces one cleaned table per source table.
+ 
 ### 3. Gold Layer
-
-The Gold layer contains analytics-ready dimensional models, fact tables and business data marts.
-
-**Dimension Tables**
+ 
+Builds analytics-ready dimensions, facts, and business marts.
+ 
+**Dimension tables**
 - `dim_users`
 - `dim_products`
 - `dim_distribution_centers`
-
-**Fact Tables**
+ 
+**Fact tables**
 - `fact_orders`
 - `fact_order_items`
 - `fact_inventory_items`
-
-**Data Marts**
-
-| Data Mart | Description |
-|---|---|
-| `sales_mart` | Order-item-level analytical dataset enriched with customer and product information. |
-| `customer_mart` | Customer-level metrics containing aggregated order and item information. |
-
-## Databricks Notebooks
-
-The project contains five notebooks organized by processing layer.
-
-| Notebook | Responsibility |
-|---|---|
-| Bronze Source Setup | Defines source locations and ingestion metadata. |
-| Bronze Ingestion | Loads six CSV datasets into Bronze Delta tables using Auto Loader. |
-| Silver Transformations | Cleans, standardizes and validates source data using PySpark. |
-| Gold Dimensions and Facts | Creates dimension and fact tables. |
-| Gold Data Marts | Builds sales and customer data marts. |
-
-Notebook source files are maintained under:
-
-`ecom_databricks_project/notebooks/ecom_lakehouse/`
-
-## dbt Implementation
-
-dbt Core is integrated with Databricks using the `dbt-databricks` adapter.
-
-The project contains:
-
-- 20 dbt SQL models.
-- 20 registered Databricks sources.
-- YAML source definitions.
-- Separate development and production targets.
-- SQL model references using dbt `source()`.
-
-The current dbt models reference existing Databricks tables. The primary Bronze, Silver and Gold data transformations are implemented in the PySpark notebooks.
-
-### dbt Commands
-
-Validate the connection:
-
-```bash
-dbt debug --target dev --profiles-dir ..
-```
-
-Validate project configuration:
-
-```bash
-dbt parse --target dev --profiles-dir ..
-```
-
-List available models and sources:
-
-```bash
-dbt ls --target dev --profiles-dir ..
-```
-
-Generate documentation:
-
-```bash
-dbt docs generate --profiles-dir ..
-```
-
-## Development and Deployment
-
-The project uses separate Databricks catalogs for development and deployment.
-
-| Environment | Catalog | Purpose |
-|---|---|---|
-| Development | `ecom_databricks` | Development and validation of pipeline resources. |
-| Production | `ecom_deployement` | Deployment environment containing source, Bronze, Silver and Gold schemas. |
-
-The production deployment was completed and the expected data was verified in the deployment catalog.
-
-## CI/CD and Version Control
-
-Git and GitHub are used to maintain project source code and version history.
-
-The CI/CD implementation supports deployment of the dbt project using the configured development and production targets.
-
-The repository includes:
-- Databricks notebook source files.
-- dbt SQL models and YAML configurations.
-- Project configuration.
-- Documentation and lineage assets.
-- Git-based version control.
-
-Credentials, access tokens, local profiles, source datasets and generated runtime metadata are excluded from version control.
-
-## Data Lineage
-
-Databricks Unity Catalog lineage is used to inspect actual table dependencies across Bronze, Silver and Gold.
-
-A consolidated project-level lineage diagram was generated using recorded Databricks lineage relationships.
-
-![E-commerce Project Data Lineage](docs/lineage/ecom_databricks_project_lineage.png)
-
-## Repository Structure
-
+ 
+**Marts**
+- `sales_mart`
+- `customer_mart`
+ 
+## Deployment with dbt
+ 
+dbt reads the finished tables from the development catalog and publishes them to a production catalog, so the production environment is rebuilt with a single command.
+ 
+| Target | Catalog | Schemas | Built by |
+|---|---|---|---|
+| `dev` | `ecom_databricks` | `bronze`, `silver`, `gold` | PySpark notebooks |
+| `prod` | `ecom_deployement` | `bronze`, `silver`, `gold` | dbt |
+ 
+A custom `generate_schema_name` macro creates clean `bronze`, `silver` and `gold` schemas in production instead of dbt's default `default_silver` style names. It only applies to the `prod` target, so development tables are never overwritten.
+ 
+## Challenges and Solutions
+ 
+1. **dbt could not find the `prod` target:** The profile file was not named `profiles.yml` and sat outside the project folder. It was renamed, moved to the dbt project root, and verified with `dbt debug --config-dir`.
+2. **Models failed in `prod` with `TABLE_OR_VIEW_NOT_FOUND`:** The sources followed the active target, so in production they pointed at an empty catalog. The source definitions now point at the catalog that holds the upstream tables.
+3. **All tables landed in the `default` schema:** Added per-layer `+schema` configuration and a custom `generate_schema_name` macro, limited to `prod`.
+4. **Macro rejected with a YAML parsing error:** The macro had been saved with a `.yml` extension. It was moved to a `.sql` file in the `macros` folder.
+5. **Credential exposure risk in a public repository:** The access token is read from an environment variable, and `profiles.yml` is excluded through `.gitignore`.
+ 
+## Project Structure
+ 
 ```text
-de_ecom_databricks/
-│
+.
 ├── ecom_databricks_project/
-│   ├── notebooks/
-│   │   └── ecom_lakehouse/
-│   │       ├── 01_bronze/
-│   │       ├── 02_silver/
-│   │       └── 03_gold/
-│   │
+│   ├── Data_lineage/
+│   ├── analyses/
+│   ├── macros/
+│   │   └── generate_schema_name.sql
 │   ├── models/
 │   │   ├── bronze/
 │   │   ├── silver/
 │   │   ├── gold/
 │   │   │   └── marts/
 │   │   └── source/
-│   │
-│   ├── macros/
-│   ├── tests/
-│   ├── snapshots/
+│   │       └── sources.yml
+│   ├── notebooks/
+│   │   └── ecom_lakehouse/
 │   ├── seeds/
-│   ├── analyses/
-│   ├── dbt_project.yml
-│   ├── README.md
-│   └── .gitignore
-│
-├── docs/
-│   └── lineage/
-│       └── ecom_databricks_project_lineage.png
-│
+│   ├── snapshots/
+│   ├── tests/
+│   └── dbt_project.yml
 ├── .gitignore
 └── README.md
 ```
-
-## Setup
-
+ 
+*Note: `profiles.yml` is not in the repository. Keep actual credentials in your local `profiles.yml` and in environment variables, never in version control.*
+ 
+## Setup and Execution
+ 
 ### Prerequisites
-
-- Databricks workspace with Unity Catalog access.
-- Python and uv.
-- Git.
-- dbt Core and the Databricks adapter.
-
-### Clone the repository
-
+ 
+- A Databricks workspace with Unity Catalog and a SQL Warehouse
+- Python 3.9 or later
+- Git
+- dbt Core and the dbt-databricks adapter
+ 
+### 1. Clone the repository
+ 
 ```bash
 git clone https://github.com/SahilDhotre16/de_ecom_databricks.git
-
 cd de_ecom_databricks
 ```
-
-### Configure dbt
-
-Create a local `profiles.yml` containing your Databricks connection details.
-
-Keep your access token and connection credentials out of GitHub.
-
-Navigate to the dbt project directory:
-
+ 
+### 2. Install dependencies
+ 
 ```bash
-cd ecom_databricks_project
+python -m venv .venv
+pip install dbt-databricks
 ```
-
-Validate the connection:
-
+ 
+Activate the virtual environment on Windows:
+ 
+```cmd
+.venv\Scripts\activate
+```
+ 
+### 3. Configure Databricks credentials
+ 
+Create `ecom_databricks_project/profiles.yml`:
+ 
+```yaml
+ecom_databricks_project:
+  target: dev
+  outputs:
+    dev:
+      type: databricks
+      catalog: ecom_databricks
+      schema: default
+      host: <your-workspace-host>
+      http_path: <your-sql-warehouse-http-path>
+      token: "{{ env_var('DATABRICKS_TOKEN') }}"
+      threads: 1
+    prod:
+      type: databricks
+      catalog: ecom_deployement
+      schema: default
+      host: <your-workspace-host>
+      http_path: <your-sql-warehouse-http-path>
+      token: "{{ env_var('DATABRICKS_TOKEN') }}"
+      threads: 1
+```
+ 
+Set your Databricks token as an environment variable:
+ 
+```cmd
+set DATABRICKS_TOKEN=your_token
+```
+ 
+Replace `your_token` with your actual token locally. Never commit real credentials.
+ 
+### 4. Load the source CSV files
+ 
+Upload the six CSV files to the Unity Catalog volume `/Volumes/ecom_databricks/bronze/sources`. Import the notebooks from `ecom_databricks_project/notebooks/ecom_lakehouse/` into your Databricks workspace and run them in order to build the Bronze, Silver and Gold tables in the `ecom_databricks` catalog.
+ 
+### 5. Run dbt
+ 
+From the directory containing `dbt_project.yml`, run:
+ 
 ```bash
-dbt debug --profiles-dir ..
+dbt debug --target prod
+dbt build --target prod
 ```
-
-Review the models and sources:
-
-```bash
-dbt ls --profiles-dir ..
-```
-
+ 
+## Build Results
+ 
+The validated production build reported:
+ 
+| Metric | Result |
+|---|---:|
+| dbt models | 20 |
+| Declared sources | 20 |
+| Errors | 0 |
+ 
 ## Key Skills Demonstrated
-
-- Building a layered data pipeline using the Medallion Architecture.
-- Incremental file ingestion using Databricks Auto Loader.
-- PySpark data cleaning and transformation.
-- Working with Delta Lake and Unity Catalog.
-- Designing dimensional and fact models.
-- Creating business-focused analytical data marts.
-- Managing dbt models and source definitions.
-- Implementing development and production deployment targets.
-- Tracking table-level data lineage.
-- Version control and CI/CD using Git and GitHub.
-
+ 
+- Building layered data transformation pipelines on Databricks
+- Writing PySpark transformations in notebooks
+- Designing fact and dimension tables
+- Building analytical marts for business reporting
+- Structuring a dbt project with sources, layered models and macros
+- Creating reusable dbt macros
+- Managing separate development and production environments
+- Troubleshooting dbt configuration and schema-resolution issues
+- Managing secrets and source control with Git
+ 
+## Future Improvements
+ 
+- Add dbt data tests (`unique`, `not_null`, `relationships`).
+- Add dbt snapshots for slowly changing dimensions.
+- Convert large fact tables to incremental models.
+- Add automated CI checks for dbt compilation and testing.
+- Schedule runs with Databricks Workflows.
+- Add monitoring, failure alerts, and data freshness checks.
+ 
 ## Author
-
+ 
 **Sahil Dhotre**
-
-Aspiring Data Engineer
-
-Skills: Python | SQL | PySpark | Databricks | dbt | Data Engineering
-
-LinkedIn: [Sahil Dhotre](https://www.linkedin.com/in/sahil-dhotre-77b00a34b/)
+ 
+Aspiring Data Engineer | ETL Developer | SQL | Python | Databricks | PySpark | dbt
+ 
+LinkedIn - https://www.linkedin.com/in/sahil-dhotre-77b00a34b/
+ 
+GitHub - https://github.com/SahilDhotre16
+ 
