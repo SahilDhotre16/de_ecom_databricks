@@ -137,7 +137,7 @@ A custom `generate_schema_name` macro creates clean `bronze`, `silver` and `gold
 ### Prerequisites
  
 - A Databricks workspace with Unity Catalog and a SQL Warehouse
-- Python 3.9 or later
+- Python 3.9 or later(3.12 recommended)
 - Git
 - dbt Core and the dbt-databricks adapter
  
@@ -152,7 +152,7 @@ cd de_ecom_databricks
  
 ```bash
 python -m venv .venv
-pip install dbt-databricks
+uv add dbt-databricks
 ```
  
 Activate the virtual environment on Windows:
