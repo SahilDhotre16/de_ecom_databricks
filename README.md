@@ -194,7 +194,7 @@ cd de_ecom_databricks
  
 ```bash
 python -m venv .venv
-pip install dbt-databricks
+uv add dbt-databricks
 ```
  
 Activate the virtual environment on Windows:
@@ -284,10 +284,5 @@ The validated production build reported:
 ## Author
  
 **Sahil Dhotre**
- 
-Aspiring Data Engineer | ETL Developer | SQL | Python | Databricks | PySpark | dbt
- 
 LinkedIn - https://www.linkedin.com/in/sahil-dhotre-77b00a34b/
- 
-GitHub - https://github.com/SahilDhotre16
  
