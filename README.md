@@ -1,119 +1,152 @@
-E-Commerce Data Engineering Project
+E-commerce Analytics Pipeline — Databricks + PySpark + dbt
 
-Databricks | PySpark | dbt | Medallion Architecture
+An end-to-end data engineering project that transforms raw e-commerce CSV files with ~0.93M records into analytics-ready datasets using Databricks, PySpark, dbt Core, SQL, and a Medallion Architecture.
 
-An end-to-end ETL project that ingests raw e-commerce CSV data into Databricks, transforms it with PySpark through a Medallion Architecture (Bronze, Silver, Gold), and deploys the modelled tables to a separate production catalog using dbt.
+The project demonstrates data ingestion into Unity Catalog, PySpark transformations, dimensional modeling, multi-environment deployment with dbt, and business-focused analytics models.
 
-Contents
-Project Overview
 Architecture
+text
+Raw CSV files
+(Unity Catalog Volume: ecom_databricks.bronze.sources)
+              |
+              v
+   DEVELOPMENT CATALOG: ecom_databricks
+              |
+              v
+           BRONZE
+   Raw data loaded as tables
+              |
+              v
+           SILVER
+   Cleaning and standardization
+   (PySpark notebooks)
+              |
+              v
+            GOLD
+   Dimensions, facts, and marts
+   (PySpark notebooks)
+              |
+              v
+   dbt build --target prod
+              |
+              v
+   PRODUCTION CATALOG: ecom_deployement
+   bronze / silver / gold schemas
 Tech Stack
-Key Features
-Repository Structure
-Data Model
-Getting Started
-Environments
+Platform: Databricks (Unity Catalog, Serverless SQL Warehouse)
+Transformation: PySpark, Spark SQL
+Deployment and Modeling: dbt Core, dbt-databricks
+Languages: Python, SQL, Jinja
+Data Format: CSV
+Architecture: Medallion Architecture
+Data Modeling: Star Schema, Fact and Dimension Tables
+Environments: Separate development and production catalogs
+Version Control: Git and GitHub
+Dataset
+
+The project uses synthetic e-commerce data based on a theLook-style dataset.
+
+Source table	Rows
+Users	99,999
+Orders	125,225
+Order Items	181,758
+Products	29,119
+Inventory Items	490,704
+Distribution Centers	9
+
+Total source records: 926,814
+
+Medallion Architecture
+1. Bronze Layer
+Loads the six source CSV files from a Unity Catalog volume into tables.
+Preserves source-level values without applying business cleaning.
+2. Silver Layer
+Cleans and standardizes the source data using PySpark.
+Produces one cleaned table per source table.
+3. Gold Layer
+
+Builds analytics-ready dimensions, facts, and business marts.
+
+Dimension tables
+
+dim_users
+dim_products
+dim_distribution_centers
+
+Fact tables
+
+fact_orders
+fact_order_items
+fact_inventory_items
+
+Marts
+
+sales_mart
+customer_mart
+Deployment with dbt
+
+dbt reads the finished tables from the development catalog and publishes them to a production catalog, so the production environment is rebuilt with a single command.
+
+Target	Catalog	Schemas	Built by
+dev	ecom_databricks	bronze, silver, gold	PySpark notebooks
+prod	ecom_deployement	bronze, silver, gold	dbt
+
+A custom generate_schema_name macro creates clean bronze, silver and gold schemas in production instead of dbt's default default_silver style names. It only applies to the prod target, so development tables are never overwritten.
+
 Challenges and Solutions
-Future Improvements
-Author
-Project Overview
-
-Retail and e-commerce teams need clean, reliable data to answer questions about sales, customers, products and inventory. This project builds that pipeline from scratch:
-
-Step	Stage	Description
-1	Ingest	Load raw CSV files from a Unity Catalog volume into Bronze tables
-2	Transform	Clean and standardise the data with PySpark into Silver tables
-3	Model	Build a star schema (dimensions and facts) and business marts in the Gold layer
-4	Deploy	Publish the modelled layers to a production catalog with dbt, using separate dev and prod targets
-Architecture
-┌──────────────────────────────────────────────────────────────┐
-│                                                              │
-│   1. SOURCE                                                  │
-│      Raw CSV files (6) in a Unity Catalog volume             │
-│                                                              │
-└──────────────────────────────────────────────────────────────┘
-                              │
-                              │  Load as Bronze tables
-                              ▼
-┌──────────────────────────────────────────────────────────────┐
-│                                                              │
-│   2. DEVELOPMENT CATALOG  ·  ecom_databricks                 │
-│      Built with PySpark notebooks on Databricks              │
-│                                                              │
-│      BRONZE ─────────► SILVER ─────────► GOLD                │
-│      raw tables        cleaned tables    dimensions, facts,  │
-│                                          marts               │
-│                                                              │
-└──────────────────────────────────────────────────────────────┘
-                              │
-                              │  dbt build --target prod
-                              ▼
-┌──────────────────────────────────────────────────────────────┐
-│                                                              │
-│   3. PRODUCTION CATALOG  ·  ecom_deployement                 │
-│      Deployed and managed with dbt                           │
-│                                                              │
-│      bronze            silver            gold                │
-│                                                              │
-└──────────────────────────────────────────────────────────────┘
-Layers
-Layer	Purpose	Tables
-Bronze	Raw data landed as tables, no business logic	users, products, orders, order_items, distribution_centers, inventory_items
-Silver	Cleaned and standardised data	silver_users, silver_products, silver_orders, silver_order_items, silver_distribution_centers, silver_inventory_items
-Gold	Analytics-ready star schema and marts	dim_users, dim_products, dim_distribution_centers, fact_orders, fact_order_items, fact_inventory_items, sales_mart, customer_mart
-Tech Stack
-Area	Tools
-Platform	Databricks (Unity Catalog, Serverless SQL Warehouse)
-Transformation	PySpark, Spark SQL
-Modelling and deployment	dbt Core with the dbt-databricks adapter
-Languages	Python, SQL, Jinja
-Version control	Git, GitHub
-Key Features
-Medallion architecture with separate Bronze, Silver and Gold schemas.
-Star schema with dimension and fact tables, plus sales_mart and customer_mart for reporting.
-Multi-environment deployment: the dev target uses ecom_databricks and the prod target writes to ecom_deployement.
-Custom generate_schema_name macro that creates clean bronze, silver and gold schemas in production, instead of dbt's default default_silver style names, while leaving the development catalog untouched.
-Declared dbt sources, so every model traces back to its upstream table.
-Secrets kept out of Git: credentials live in a git-ignored profiles.yml, and tokens are read from environment variables.
-Repository Structure
+dbt could not find the prod target: The profile file was not named profiles.yml and sat outside the project folder. It was renamed, moved to the dbt project root, and verified with dbt debug --config-dir.
+Models failed in prod with TABLE_OR_VIEW_NOT_FOUND: The sources followed the active target, so in production they pointed at an empty catalog. The source definitions now point at the catalog that holds the upstream tables.
+All tables landed in the default schema: Added per-layer +schema configuration and a custom generate_schema_name macro, limited to prod.
+Macro rejected with a YAML parsing error: The macro had been saved with a .yml extension. It was moved to a .sql file in the macros folder.
+Credential exposure risk in a public repository: The access token is read from an environment variable, and profiles.yml is excluded through .gitignore.
+Project Structure
+text
 .
-├── ecom_databricks_project/          # dbt project
-│   ├── models/
-│   │   ├── bronze/                   # bronze_* models
-│   │   ├── silver/                   # silver_* models
-│   │   ├── gold/                     # dim_* and fact_* models
-│   │   │   └── marts/                # sales_mart, customer_mart
-│   │   └── source/
-│   │       └── sources.yml           # source definitions
+├── ecom_databricks_project/
+│   ├── Data_lineage/
+│   ├── analyses/
 │   ├── macros/
 │   │   └── generate_schema_name.sql
+│   ├── models/
+│   │   ├── bronze/
+│   │   ├── silver/
+│   │   ├── gold/
+│   │   │   └── marts/
+│   │   └── source/
+│   │       └── sources.yml
 │   ├── notebooks/
-│   │   └── ecom_lakehouse/           # Databricks PySpark notebooks
-│   ├── Data_lineage/                 # lineage documentation
-│   ├── seeds/  snapshots/  tests/  analyses/
+│   │   └── ecom_lakehouse/
+│   ├── seeds/
+│   ├── snapshots/
+│   ├── tests/
 │   └── dbt_project.yml
 ├── .gitignore
 └── README.md
-Data Model
-Type	Tables
-Dimensions	dim_users, dim_products, dim_distribution_centers
-Facts	fact_orders, fact_order_items, fact_inventory_items
-Marts	sales_mart (sales performance), customer_mart (customer behaviour)
-Getting Started
+
+Note: profiles.yml is not in the repository. Keep actual credentials in your local profiles.yml and in environment variables, never in version control.
+
+Setup and Execution
 Prerequisites
-Python 3.9 or later
 A Databricks workspace with Unity Catalog and a SQL Warehouse
-A Databricks personal access token
-1. Clone and install
+Python 3.9 or later
+Git
+dbt Core and the dbt-databricks adapter
+1. Clone the repository
 bash
 git clone https://github.com/SahilDhotre16/de_ecom_databricks.git
 cd de_ecom_databricks
+2. Install dependencies
+bash
 python -m venv .venv
-.venv\Scripts\activate          # macOS / Linux: source .venv/bin/activate
 pip install dbt-databricks
-2. Configure the dbt profile
 
-Create ecom_databricks_project/profiles.yml. This file is git-ignored and must never be committed.
+Activate the virtual environment on Windows:
+
+cmd
+.venv\Scripts\activate
+3. Configure Databricks credentials
+
+Create ecom_databricks_project/profiles.yml:
 
 yaml
 ecom_databricks_project:
@@ -136,391 +169,55 @@ ecom_databricks_project:
       token: "{{ env_var('DATABRICKS_TOKEN') }}"
       threads: 1
 
-Set the token in your terminal:
+Set your Databricks token as an environment variable:
+
+cmd
+set DATABRICKS_TOKEN=your_token
+
+Replace your_token with your actual token locally. Never commit real credentials.
+
+4. Load the source CSV files
+
+Upload the six CSV files to the Unity Catalog volume /Volumes/ecom_databricks/bronze/sources. Import the notebooks from ecom_databricks_project/notebooks/ecom_lakehouse/ into your Databricks workspace and run them in order to build the Bronze, Silver and Gold tables in the ecom_databricks catalog.
+
+5. Run dbt
+
+From the directory containing dbt_project.yml, run:
 
 bash
-# Windows (cmd)
-set DATABRICKS_TOKEN=<your-token>
+dbt debug --target prod
+dbt build --target prod
+Build Results
 
-# macOS / Linux
-export DATABRICKS_TOKEN=<your-token>
-3. Prepare the data
-Upload the source CSVs (users, products, orders, order_items, distribution_centers, inventory_items) to the Unity Catalog volume /Volumes/ecom_databricks/bronze/sources.
-Import the notebooks from ecom_databricks_project/notebooks/ecom_lakehouse/ into your Databricks workspace.
-Run them in order to build the Bronze, Silver and Gold tables in the ecom_databricks catalog.
-4. Run dbt
-bash
-cd ecom_databricks_project
-dbt debug --target prod      # verify the connection
-dbt build --target prod      # build all models in the production catalog
-Environments
-Target	Catalog	Schemas	Built by
-dev	ecom_databricks	bronze, silver, gold	PySpark notebooks
-prod	ecom_deployement	bronze, silver, gold	dbt
-Challenges and Solutions
-Challenge	Solution
-dbt could not find the prod target	Placed profiles.yml in the project root with the exact filename dbt expects, and verified it with dbt debug --config-dir
-Models failed in prod because sources poinE-Commerce Data Engineering Project
+The validated production build reported:
 
-Databricks | PySpark | dbt | Medallion Architecture
-
-An end-to-end ETL project that ingests raw e-commerce CSV data into Databricks, transforms it with PySpark through a Medallion Architecture (Bronze, Silver, Gold), and deploys the modelled tables to a separate production catalog using dbt.
-
-Contents
-Project Overview
-Architecture
-Tech Stack
-Key Features
-Repository Structure
-Data Model
-Getting Started
-Environments
-Challenges and Solutions
+Metric	Result
+dbt models	20
+Declared sources	20
+Errors	0
+Key Skills Demonstrated
+Building layered data transformation pipelines on Databricks
+Writing PySpark transformations in notebooks
+Designing fact and dimension tables
+Building analytical marts for business reporting
+Structuring a dbt project with sources, layered models and macros
+Creating reusable dbt macros
+Managing separate development and production environments
+Troubleshooting dbt configuration and schema-resolution issues
+Managing secrets and source control with Git
 Future Improvements
-Author
-Project Overview
-
-Retail and e-commerce teams need clean, reliable data to answer questions about sales, customers, products and inventory. This project builds that pipeline from scratch:
-
-Step	Stage	Description
-1	Ingest	Load raw CSV files from a Unity Catalog volume into Bronze tables
-2	Transform	Clean and standardise the data with PySpark into Silver tables
-3	Model	Build a star schema (dimensions and facts) and business marts in the Gold layer
-4	Deploy	Publish the modelled layers to a production catalog with dbt, using separate dev and prod targets
-Architecture
-┌──────────────────────────────────────────────────────────────┐
-│                                                              │
-│   1. SOURCE                                                  │
-│      Raw CSV files (6) in a Unity Catalog volume             │
-│                                                              │
-└──────────────────────────────────────────────────────────────┘
-                              │
-                              │  Load as Bronze tables
-                              ▼
-┌──────────────────────────────────────────────────────────────┐
-│                                                              │
-│   2. DEVELOPMENT CATALOG  ·  ecom_databricks                 │
-│      Built with PySpark notebooks on Databricks              │
-│                                                              │
-│      BRONZE ─────────► SILVER ─────────► GOLD                │
-│      raw tables        cleaned tables    dimensions, facts,  │
-│                                          marts               │
-│                                                              │
-└──────────────────────────────────────────────────────────────┘
-                              │
-                              │  dbt build --target prod
-                              ▼
-┌──────────────────────────────────────────────────────────────┐
-│                                                              │
-│   3. PRODUCTION CATALOG  ·  ecom_deployement                 │
-│      Deployed and managed with dbt                           │
-│                                                              │
-│      bronze            silver            gold                │
-│                                                              │
-└──────────────────────────────────────────────────────────────┘
-Layers
-Layer	Purpose	Tables
-Bronze	Raw data landed as tables, no business logic	users, products, orders, order_items, distribution_centers, inventory_items
-Silver	Cleaned and standardised data	silver_users, silver_products, silver_orders, silver_order_items, silver_distribution_centers, silver_inventory_items
-Gold	Analytics-ready star schema and marts	dim_users, dim_products, dim_distribution_centers, fact_orders, fact_order_items, fact_inventory_items, sales_mart, customer_mart
-Tech Stack
-Area	Tools
-Platform	Databricks (Unity Catalog, Serverless SQL Warehouse)
-Transformation	PySpark, Spark SQL
-Modelling and deployment	dbt Core with the dbt-databricks adapter
-Languages	Python, SQL, Jinja
-Version control	Git, GitHub
-Key Features
-Medallion architecture with separate Bronze, Silver and Gold schemas.
-Star schema with dimension and fact tables, plus sales_mart and customer_mart for reporting.
-Multi-environment deployment: the dev target uses ecom_databricks and the prod target writes to ecom_deployement.
-Custom generate_schema_name macro that creates clean bronze, silver and gold schemas in production, instead of dbt's default default_silver style names, while leaving the development catalog untouched.
-Declared dbt sources, so every model traces back to its upstream table.
-Secrets kept out of Git: credentials live in a git-ignored profiles.yml, and tokens are read from environment variables.
-Repository Structure
-.
-├── ecom_databricks_project/          # dbt project
-│   ├── models/
-│   │   ├── bronze/                   # bronze_* models
-│   │   ├── silver/                   # silver_* models
-│   │   ├── gold/                     # dim_* and fact_* models
-│   │   │   └── marts/                # sales_mart, customer_mart
-│   │   └── source/
-│   │       └── sources.yml           # source definitions
-│   ├── macros/
-│   │   └── generate_schema_name.sql
-│   ├── notebooks/
-│   │   └── ecom_lakehouse/           # Databricks PySpark notebooks
-│   ├── Data_lineage/                 # lineage documentation
-│   ├── seeds/  snapshots/  tests/  analyses/
-│   └── dbt_project.yml
-├── .gitignore
-└── README.md
-
-Data Model
-Type	Tables
-Dimensions	dim_users, dim_products, dim_distribution_centers
-Facts	fact_orders, fact_order_items, fact_inventory_items
-Marts	sales_mart (sales performance), customer_mart (customer behaviour)
-Getting Started
-Prerequisites
-Python 3.9 or later
-A Databricks workspace with Unity Catalog and a SQL Warehouse
-A Databricks personal access token
-1. Clone and install
-bash
-git clone https://github.com/SahilDhotre16/de_ecom_databricks.git
-cd de_ecom_databricks
-python -m venv .venv
-.venv\Scripts\activate          # macOS / Linux: source .venv/bin/activate
-pip install dbt-databricks
-
-3. Configure the dbt profile
-
-Create ecom_databricks_project/profiles.yml. This file is git-ignored and must never be committed.
-
-yaml
-ecom_databricks_project:
-  target: dev
-  outputs:
-    dev:
-      type: databricks
-      catalog: ecom_databricks
-      schema: default
-      host: <your-workspace-host>
-      http_path: <your-sql-warehouse-http-path>
-      token: "{{ env_var('DATABRICKS_TOKEN') }}"
-      threads: 1
-    prod:
-      type: databricks
-      catalog: ecom_deployement
-      schema: default
-      host: <your-workspace-host>
-      http_path: <your-sql-warehouse-http-path>
-      token: "{{ env_var('DATABRICKS_TOKEN') }}"
-      threads: 1
-
-Set the token in your terminal:
-
-bash
-# Windows (cmd)
-set DATABRICKS_TOKEN=<your-token>
-
-# macOS / Linux
-export DATABRICKS_TOKEN=<your-token>
-3. Prepare the data
-Upload the source CSVs (users, products, orders, order_items, distribution_centers, inventory_items) to the Unity Catalog volume /Volumes/ecom_databricks/bronze/sources.
-Import the notebooks from ecom_databricks_project/notebooks/ecom_lakehouse/ into your Databricks workspace.
-Run them in order to build the Bronze, Silver and Gold tables in the ecom_databricks catalog.
-4. Run dbt
-bash
-cd ecom_databricks_project
-dbt debug --target prod      # verify the connection
-dbt build --target prod      # build all models in the production catalog
-Environments
-Target	Catalog	Schemas	Built by
-dev	ecom_databricks	bronze, silver, gold	PySpark notebooks
-prod	ecom_deployement	bronze, silver, gold	dbt
-Challenges and Solutions
-Challenge	Solution
-dbt could not find the prod target	Placed profiles.yml in the project root with the exact filename dbt expects, and verified it with dbt debug --config-dir
-Models failed in prod because sources pointed to the empty production catalog	Pointed the source definitions at the catalog that holds the upstream tables instead of following the active target
-All tables landed in the default schema	Added +schema configs per layer and a custom generate_schema_name macro, limited to prod so development data is never overwritten
-Risk of leaking credentials in a public repository	Moved the token to an environment variable and added profiles.yml to .gitignore
-Future Improvements
-Add dbt tests (unique, not_null, relationships, accepted_values)
-Generate dbt documentation with column-level descriptions
-Convert large fact tables to incremental models
-Automate deployment with a CI/CD pipeline (GitHub Actions)
-Schedule runs with Databricks Workflows
-Add a BI dashboard on top of the Gold marts
+Add dbt data tests (unique, not_null, relationships).
+Add dbt snapshots for slowly changing dimensions.
+Convert large fact tables to incremental models.
+Add automated CI checks for dbt compilation and testing.
+Schedule runs with Databricks Workflows.
+Add monitoring, failure alerts, and data freshness checks.
 Author
 
-Sahil Dhotre Aspiring Data Engineer | ETL Developer
+Sahil Dhotre
 
-GitHub: SahilDhotre16
-LinkedIn: <add your LinkedIn URL>
-Email: <add your email>
+Aspiring Data Engineer | ETL Developer | SQL | Python | Databricks | PySpark | dbt
 
-Open to junior data engineer, ETL developer and trainee data engineer opportunities.ted to the empty production catalog	Pointed the source definitions at the catalog that holds the upstream tables instead of following the active target
-All tables landed in the default schema	Added +schema configs per layer and a custom generate_schema_name macro, limited to prod so development data is never overwritten
-Risk of leaking credentials in a public repository	Moved the token to an environment variable and added profiles.yml to .gitignore
-Future ImprovementsE-Commerce Data Engineering Project
+LinkedIn - https://www.linkedin.com/in/sahil-dhotre-77b00a34b/
 
-Databricks | PySpark | dbt | Medallion Architecture
-
-An end-to-end ETL project that ingests raw e-commerce CSV data into Databricks, transforms it with PySpark through a Medallion Architecture (Bronze, Silver, Gold), and deploys the modelled tables to a separate production catalog using dbt.
-
-Contents
-Project Overview
-Architecture
-Tech Stack
-Key Features
-Repository Structure
-Data Model
-Getting Started
-Environments
-Challenges and Solutions
-Future Improvements
-Author
-Project Overview
-
-Retail and e-commerce teams need clean, reliable data to answer questions about sales, customers, products and inventory. This project builds that pipeline from scratch:
-
-Step	Stage	Description
-1	Ingest	Load raw CSV files from a Unity Catalog volume into Bronze tables
-2	Transform	Clean and standardise the data with PySpark into Silver tables
-3	Model	Build a star schema (dimensions and facts) and business marts in the Gold layer
-4	Deploy	Publish the modelled layers to a production catalog with dbt, using separate dev and prod targets
-Architecture
-┌──────────────────────────────────────────────────────────────┐
-│                                                              │
-│   1. SOURCE                                                  │
-│      Raw CSV files (6) in a Unity Catalog volume             │
-│                                                              │
-└──────────────────────────────────────────────────────────────┘
-                              │
-                              │  Load as Bronze tables
-                              ▼
-┌──────────────────────────────────────────────────────────────┐
-│                                                              │
-│   2. DEVELOPMENT CATALOG  ·  ecom_databricks                 │
-│      Built with PySpark notebooks on Databricks              │
-│                                                              │
-│      BRONZE ─────────► SILVER ─────────► GOLD                │
-│      raw tables        cleaned tables    dimensions, facts,  │
-│                                          marts               │
-│                                                              │
-└──────────────────────────────────────────────────────────────┘
-                              │
-                              │  dbt build --target prod
-                              ▼
-┌──────────────────────────────────────────────────────────────┐
-│                                                              │
-│   3. PRODUCTION CATALOG  ·  ecom_deployement                 │
-│      Deployed and managed with dbt                           │
-│                                                              │
-│      bronze            silver            gold                │
-│                                                              │
-└──────────────────────────────────────────────────────────────┘
-Layers
-Layer	Purpose	Tables
-Bronze	Raw data landed as tables, no business logic	users, products, orders, order_items, distribution_centers, inventory_items
-Silver	Cleaned and standardised data	silver_users, silver_products, silver_orders, silver_order_items, silver_distribution_centers, silver_inventory_items
-Gold	Analytics-ready star schema and marts	dim_users, dim_products, dim_distribution_centers, fact_orders, fact_order_items, fact_inventory_items, sales_mart, customer_mart
-Tech Stack
-Area	Tools
-Platform	Databricks (Unity Catalog, Serverless SQL Warehouse)
-Transformation	PySpark, Spark SQL
-Modelling and deployment	dbt Core with the dbt-databricks adapter
-Languages	Python, SQL, Jinja
-Version control	Git, GitHub
-Key Features
-Medallion architecture with separate Bronze, Silver and Gold schemas.
-Star schema with dimension and fact tables, plus sales_mart and customer_mart for reporting.
-Multi-environment deployment: the dev target uses ecom_databricks and the prod target writes to ecom_deployement.
-Custom generate_schema_name macro that creates clean bronze, silver and gold schemas in production, instead of dbt's default default_silver style names, while leaving the development catalog untouched.
-Declared dbt sources, so every model traces back to its upstream table.
-Secrets kept out of Git: credentials live in a git-ignored profiles.yml, and tokens are read from environment variables.
-Repository Structure
-.
-├── ecom_databricks_project/          # dbt project
-│   ├── models/
-│   │   ├── bronze/                   # bronze_* models
-│   │   ├── silver/                   # silver_* models
-│   │   ├── gold/                     # dim_* and fact_* models
-│   │   │   └── marts/                # sales_mart, customer_mart
-│   │   └── source/
-│   │       └── sources.yml           # source definitions
-│   ├── macros/
-│   │   └── generate_schema_name.sql
-│   ├── notebooks/
-│   │   └── ecom_lakehouse/           # Databricks PySpark notebooks
-│   ├── Data_lineage/                 # lineage documentation
-│   ├── seeds/  snapshots/  tests/  analyses/
-│   └── dbt_project.yml
-├── .gitignore
-└── README.md
-Data Model
-Type	Tables
-Dimensions	dim_users, dim_products, dim_distribution_centers
-Facts	fact_orders, fact_order_items, fact_inventory_items
-Marts	sales_mart (sales performance), customer_mart (customer behaviour)
-Getting Started
-Prerequisites
-Python 3.9 or later
-A Databricks workspace with Unity Catalog and a SQL Warehouse
-A Databricks personal access token
-1. Clone and install
-bash
-git clone https://github.com/SahilDhotre16/de_ecom_databricks.git
-cd de_ecom_databricks
-python -m venv .venv
-.venv\Scripts\activate          # macOS / Linux: source .venv/bin/activate
-pip install dbt-databricks
-2. Configure the dbt profile
-
-Create ecom_databricks_project/profiles.yml. This file is git-ignored and must never be committed.
-
-yaml
-ecom_databricks_project:
-  target: dev
-  outputs:
-    dev:
-      type: databricks
-      catalog: ecom_databricks
-      schema: default
-      host: <your-workspace-host>
-      http_path: <your-sql-warehouse-http-path>
-      token: "{{ env_var('DATABRICKS_TOKEN') }}"
-      threads: 1
-    prod:
-      type: databricks
-      catalog: ecom_deployement
-      schema: default
-      host: <your-workspace-host>
-      http_path: <your-sql-warehouse-http-path>
-      token: "{{ env_var('DATABRICKS_TOKEN') }}"
-      threads: 1
-
-Set the token in your terminal:
-
-bash
-# Windows (cmd)
-set DATABRICKS_TOKEN=<your-token>
-
-# macOS / Linux
-export DATABRICKS_TOKEN=<your-token>
-3. Prepare the data
-Upload the source CSVs (users, products, orders, order_items, distribution_centers, inventory_items) to the Unity Catalog volume /Volumes/ecom_databricks/bronze/sources.
-Import the notebooks from ecom_databricks_project/notebooks/ecom_lakehouse/ into your Databricks workspace.
-Run them in order to build the Bronze, Silver and Gold tables in the ecom_databricks catalog.
-4. Run dbt
-bash
-cd ecom_databricks_project
-dbt debug --target prod      # verify the connection
-dbt build --target prod      # build all models in the production catalog
-Environments
-Target	Catalog	Schemas	Built by
-dev	ecom_databricks	bronze, silver, gold	PySpark notebooks
-prod	ecom_deployement	bronze, silver, gold	dbt
-Challenges and Solutions
-Challenge	Solution
-dbt could not find the prod target	Placed profiles.yml in the project root with the exact filename dbt expects, and verified it with dbt debug --config-dir
-Models failed in prod because sources pointed to the empty production catalog	Pointed the source definitions at the catalog that holds the upstream tables instead of following the active target
-All tables landed in the default schema	Added +schema configs per layer and a custom generate_schema_name macro, limited to prod so development data is never overwritten
-Risk of leaking credentials in a public repository	Moved the token to an environment variable and added profiles.yml to .gitignore
-Future Improvements
-Add dbt tests (unique, not_null, relationships, accepted_values)
-Generate dbt documentation with column-level descriptions
-Convert large fact tables to incremental models
-Automate deployment with a CI/CD pipeline (GitHub Actions)
-Schedule runs with Databricks Workflows
-Add a BI dashboard on top of the Gold marts
-Author
-
-Sahil Dhotre Aspiring Data Engineer | ETL Developer
-
-GitHub: SahilDhotre16
-LinkedIn: <add your LinkedIn URL>
-Email: <add your email>
+GitHub - https://github.com/SahilDhotre16
