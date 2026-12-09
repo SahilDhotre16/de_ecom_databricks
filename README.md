@@ -1,4 +1,4 @@
-# E-commerce Analytics Pipeline — Databricks + PySpark + dbt
+# E-commerce Data Engineering Pipeline — Databricks + PySpark + dbt
  
 An end-to-end data engineering project that transforms raw e-commerce CSV files with ~0.93M records into analytics-ready datasets using **Databricks, PySpark, dbt Core, SQL, and a Medallion Architecture**.
  
