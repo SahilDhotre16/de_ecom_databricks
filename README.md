@@ -285,9 +285,4 @@ The validated production build reported:
  
 **Sahil Dhotre**
  
-Aspiring Data Engineer | ETL Developer | SQL | Python | Databricks | PySpark | dbt
- 
 LinkedIn - https://www.linkedin.com/in/sahil-dhotre-77b00a34b/
- 
-GitHub - https://github.com/SahilDhotre16
- 
